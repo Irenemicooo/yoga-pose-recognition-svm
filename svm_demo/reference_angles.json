@@ -1,0 +1,62 @@
+{
+    "downdog": {
+        "left_shoulder": null,
+        "right_shoulder": 161.51,
+        "left_elbow": null,
+        "right_elbow": 166.13,
+        "left_hip": null,
+        "right_hip": 72.06,
+        "left_knee": null,
+        "right_knee": 175.43,
+        "left_ankle": null,
+        "right_ankle": 83.33
+    },
+    "goddess": {
+        "left_shoulder": 177.51,
+        "right_shoulder": 168.76,
+        "left_elbow": 147.77,
+        "right_elbow": 146.14,
+        "left_hip": 93.25,
+        "right_hip": 99.92,
+        "left_knee": 104.63,
+        "right_knee": 106.81,
+        "left_ankle": 175.07,
+        "right_ankle": 169.62
+    },
+    "plank": {
+        "left_shoulder": null,
+        "right_shoulder": 72.29,
+        "left_elbow": null,
+        "right_elbow": 177.52,
+        "left_hip": null,
+        "right_hip": 179.48,
+        "left_knee": null,
+        "right_knee": 175.56,
+        "left_ankle": null,
+        "right_ankle": 88.87
+    },
+    "tree": {
+        "left_shoulder": 33.02,
+        "right_shoulder": 30.58,
+        "left_elbow": 56.15,
+        "right_elbow": 55.93,
+        "left_hip": 115.65,
+        "right_hip": 172.56,
+        "left_knee": 30.45,
+        "right_knee": 173.61,
+        "left_ankle": 104.0,
+        "right_ankle": 162.39
+    },
+    "warrior2": {
+        "left_shoulder": 92.27,
+        "right_shoulder": 86.54,
+        "left_elbow": 165.92,
+        "right_elbow": 159.91,
+        "left_hip": 124.19,
+        "right_hip": 104.1,
+        "left_knee": 174.72,
+        "right_knee": 114.31,
+        "left_ankle": 155.52,
+        "right_ankle": 119.57
+    }
+}

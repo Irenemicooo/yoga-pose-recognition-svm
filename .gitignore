@@ -1,0 +1,30 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Local backups
+backup_svm_before_comparison_20261201/
+
+# Original Kaggle dataset
+svm_demo/dataset/
+
+# Generated feature CSV files (review before sharing)
+svm_demo/features/
+
+# Reference images (check redistribution permissions)
+svm_demo/reference_images/
+
+# MediaPipe model (obtain from official source)
+pose_landmarker_full.task
+
+# Local environment and temporary files
+.env
+.env.*
+*.log
