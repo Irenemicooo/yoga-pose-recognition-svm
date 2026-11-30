@@ -12,6 +12,10 @@ from angle_utils import (
     calculate_joint_angles,
 )
 
+from unknown_utils import (
+    calculate_min_ovo_margin,
+    should_reject_pose,
+)
 
 # =====================================
 # 1. 路徑與基本設定
@@ -26,6 +30,7 @@ REFERENCE_FILE = ROOT / "reference_angles.json"
 CAMERA_INDEX = 0
 MIN_VISIBILITY = 0.5
 MIN_VALID_ANGLES = 3
+UNKNOWN_MARGIN_THRESHOLD = 0.4
 
 SELECTED_LANDMARKS = [
     0,
@@ -244,6 +249,7 @@ def draw_skeleton(frame, landmarks, show_all):
 def draw_panel(
     frame,
     pose_name,
+    min_margin,
     comparisons,
     mean_error,
     valid_count,
@@ -255,7 +261,7 @@ def draw_panel(
     height, width = frame.shape[:2]
 
     # 攝影機畫面 + 右側資訊面板
-    canvas_height = max(700, height)
+    canvas_height = max(740, height)
 
     canvas = np.full(
         (canvas_height, width + 380, 3),
@@ -332,10 +338,23 @@ def draw_panel(
         1,
     )
 
+    if min_margin is None:
+        margin_text = "Min OVO Margin: N/A"
+    else:
+        margin_text = f"Min OVO Margin: {min_margin:.3f}"
+
+    cv2.putText(
+        canvas,
+        margin_text,
+        (x, 448),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.52, (255, 255, 255), 1,
+    )
+
     cv2.putText(
         canvas,
         f"Valid joints: {valid_count}/10",
-        (x, 448),
+        (x, 484),
         cv2.FONT_HERSHEY_SIMPLEX,
         0.57, (255, 255, 255), 1,
     )
@@ -348,7 +367,7 @@ def draw_panel(
     cv2.putText(
         canvas,
         error_text,
-        (x, 480),
+        (x, 520),
         cv2.FONT_HERSHEY_SIMPLEX,
         0.62, (0, 255, 255), 2,
     )
@@ -366,7 +385,7 @@ def draw_panel(
     cv2.putText(
         canvas,
         raw_text,
-        (x, 518),
+        (x, 558),
         cv2.FONT_HERSHEY_SIMPLEX,
         0.62, (0, 255, 255), 2,
     )
@@ -374,7 +393,7 @@ def draw_panel(
     cv2.putText(
         canvas,
         ema_text,
-        (x, 556),
+        (x, 598),
         cv2.FONT_HERSHEY_SIMPLEX,
         0.62, (0, 220, 0), 2,
     )
@@ -382,7 +401,7 @@ def draw_panel(
     cv2.putText(
         canvas,
         f"FPS: {fps:.1f}",
-        (x, 596),
+        (x, 644),
         cv2.FONT_HERSHEY_SIMPLEX,
         0.52, (0, 220, 0), 1,
     )
@@ -392,7 +411,7 @@ def draw_panel(
     cv2.putText(
         canvas,
         f"V: {mode} points    Q: Quit",
-        (x, 634),
+        (x, 684),
         cv2.FONT_HERSHEY_SIMPLEX,
         0.47, (190, 190, 190), 1,
     )
@@ -472,6 +491,7 @@ try:
             )
 
             pose_name = "No pose detected"
+            min_margin = None
 
             comparisons = {
                 joint: None
@@ -484,35 +504,57 @@ try:
             if result.pose_landmarks:
                 landmarks = result.pose_landmarks[0]
 
-                # 先使用 SVM 分類
+                # SVM classification
                 features = extract_features(landmarks)
 
                 prediction = svm_model.predict(
                     features
                 )[0]
 
-                pose_name = POSE_NAMES.get(
-                    prediction, str(prediction)
-                )
+                # Calculate one-vs-one decision scores
+                svm_model.named_steps["svm"].decision_function_shape = "ovo"
 
-                # 再計算十個關節角度
-                live_angles = calculate_joint_angles(
-                    landmarks,
-                    image_width=width,
-                    image_height=height,
-                    min_visibility=MIN_VISIBILITY,
-                )
+                ovo_scores = svm_model.decision_function(
+                    features
+                )[0]
 
-                # 依分類結果選擇參考姿勢
-                (
-                    comparisons,
-                    mean_error,
-                    valid_count,
-                ) = compare_angles(
+                min_margin = calculate_min_ovo_margin(
                     prediction,
-                    live_angles,
+                    svm_model.classes_,
+                    ovo_scores,
                 )
 
+                is_unknown = should_reject_pose(
+                    min_margin,
+                    threshold=UNKNOWN_MARGIN_THRESHOLD,
+                )
+
+                if is_unknown:
+                    pose_name = "Unknown"
+
+                else:
+                    pose_name = POSE_NAMES.get(
+                        prediction, str(prediction)
+                    )
+
+                    # Calculate angles only for accepted predictions
+                    live_angles = calculate_joint_angles(
+                        landmarks,
+                        image_width=width,
+                        image_height=height,
+                        min_visibility=MIN_VISIBILITY,
+                    )
+
+                    (
+                        comparisons,
+                        mean_error,
+                        valid_count,
+                    ) = compare_angles(
+                        prediction,
+                        live_angles,
+                    )
+
+                # Draw skeleton whenever MediaPipe detects a person
                 draw_skeleton(
                     frame,
                     landmarks,
@@ -554,6 +596,7 @@ try:
             display = draw_panel(
                 frame,
                 pose_name,
+                min_margin,
                 comparisons,
                 mean_error,
                 valid_count,
