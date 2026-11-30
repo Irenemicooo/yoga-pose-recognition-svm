@@ -162,6 +162,23 @@ def compare_angles(pose_name, live_angles):
 
     return comparisons, mean_error, valid_count
 
+def calculate_similarity_score(mean_error):
+    """Convert mean absolute angle error to a 0-100 similarity score."""
+    if mean_error is None:
+        return None
+
+    score = 100.0 * (1.0 - mean_error / 180.0)
+    return max(0.0, min(100.0, score))
+
+def update_ema(current_score, previous_ema, alpha=0.2):
+    """Apply EMA smoothing to the similarity score."""
+    if current_score is None:
+        return None
+
+    if previous_ema is None:
+        return current_score
+
+    return alpha * current_score + (1.0 - alpha) * previous_ema
 
 # =====================================
 # 5. 繪製人體骨架
@@ -230,13 +247,15 @@ def draw_panel(
     comparisons,
     mean_error,
     valid_count,
+    raw_score,
+    ema_score,
     fps,
     show_all,
 ):
     height, width = frame.shape[:2]
 
     # 攝影機畫面 + 右側資訊面板
-    canvas_height = max(560, height)
+    canvas_height = max(700, height)
 
     canvas = np.full(
         (canvas_height, width + 380, 3),
@@ -244,7 +263,8 @@ def draw_panel(
         dtype=np.uint8,
     )
 
-    canvas[:height, :width] = frame
+    camera_y = (canvas_height - height) // 2
+    canvas[camera_y:camera_y + height, :width] = frame
 
     x = width + 15
 
@@ -333,10 +353,36 @@ def draw_panel(
         0.62, (0, 255, 255), 2,
     )
 
+    if raw_score is None:
+        raw_text = "Raw Score: N/A"
+    else:
+        raw_text = f"Raw Score: {raw_score:.1f}/100"
+
+    if ema_score is None:
+        ema_text = "EMA Score: N/A"
+    else:
+        ema_text = f"EMA Score: {ema_score:.1f}/100"
+
+    cv2.putText(
+        canvas,
+        raw_text,
+        (x, 518),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.62, (0, 255, 255), 2,
+    )
+
+    cv2.putText(
+        canvas,
+        ema_text,
+        (x, 556),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.62, (0, 220, 0), 2,
+    )
+
     cv2.putText(
         canvas,
         f"FPS: {fps:.1f}",
-        (x, 512),
+        (x, 596),
         cv2.FONT_HERSHEY_SIMPLEX,
         0.52, (0, 220, 0), 1,
     )
@@ -346,7 +392,7 @@ def draw_panel(
     cv2.putText(
         canvas,
         f"V: {mode} points    Q: Quit",
-        (x, 540),
+        (x, 634),
         cv2.FONT_HERSHEY_SIMPLEX,
         0.47, (190, 190, 190), 1,
     )
@@ -379,6 +425,10 @@ if not cap.isOpened():
 show_all_landmarks = False
 last_timestamp_ms = -1
 fps_smooth = 0.0
+
+# EMA smoothing state
+ema_score = None
+previous_pose = None
 
 print("Press V to switch 17/33 points")
 print("Press Q to quit")
@@ -469,6 +519,27 @@ try:
                     show_all_landmarks,
                 )
 
+            # Calculate the raw similarity score for this frame
+            raw_score = calculate_similarity_score(mean_error)
+
+            # Reset EMA when assessment is unavailable
+            if raw_score is None:
+                ema_score = None
+                previous_pose = None
+
+            else:
+                # Restart EMA when the predicted pose changes
+                if prediction != previous_pose:
+                    ema_score = None
+
+                ema_score = update_ema(
+                    raw_score,
+                    ema_score,
+                    alpha=0.2,
+                )
+
+                previous_pose = prediction
+
             elapsed = time.perf_counter() - start_time
 
             fps = 1 / elapsed if elapsed > 0 else 0
@@ -486,6 +557,8 @@ try:
                 comparisons,
                 mean_error,
                 valid_count,
+                raw_score,
+                ema_score,
                 fps_smooth,
                 show_all_landmarks,
             )
