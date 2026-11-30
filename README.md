@@ -72,11 +72,23 @@ Install dependencies from the project root:
 uv sync
 ```
 
-The MediaPipe Full model file must be placed at:
+### MediaPipe Pose Landmarker Model
 
-`pose_landmarker_full.task`
+This project uses the MediaPipe Pose Landmarker Full model.
 
-This model file is not included in the repository.
+Official documentation:
+https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker
+
+Download the Full model from the official MediaPipe documentation and place it in the project root directory.
+
+Required file location:
+
+    mediapipe-pose-evaluation/
+        pose_landmarker_full.task
+        svm_demo/
+        pyproject.toml
+
+The model file is not included in this repository.
 
 ## Run the Demo
 
