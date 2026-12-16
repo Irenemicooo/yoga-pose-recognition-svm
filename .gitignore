@@ -28,3 +28,9 @@ pose_landmarker_full.task
 .env
 .env.*
 *.log
+
+# Local test videos
+*.mp4
+
+# Generated video evaluation results
+svm_demo/video_results/
